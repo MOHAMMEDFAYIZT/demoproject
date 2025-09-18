@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VeriStay - Live Video Call</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/simple-peer@9.11.1/simplepeer.min.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --secondary: #0ea5e9;
+            --accent: #f97316;
+            --light: #f8fafc;
+            --dark: #1e293b;
+            --gray: #64748b;
+            --success: #10b981;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            color: var(--dark);
+            background-color: #f1f5f9;
+            line-height: 1.6;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+        
+        /* Header & Navigation */
+        header {
+            background: white;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            z-index: 1000;
+        }
+        
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+        }
+        
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+        }
+        
+        .logo i {
+            margin-right: 10px;
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background: var(--primary);
+            color: white;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s;
+            border: none;
+            cursor: pointer;
+        }
+        
+        .btn:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+        }
+        
+        .main-content {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 0;
+        }
+
+        .modal-content {
+            background: var(--light);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            width: 90%;
+            max-width: 800px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            position: relative;
+        }
+        
+        .section-title {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .section-title h2 {
+            font-size: 2.5rem;
+            color: var(--dark);
+            margin-bottom: 10px;
+        }
+        
+        .section-title p {
+            color: var(--gray);
+            max-width: 700px;
+            margin: 0 auto;
+        }
+        
+        .video-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+        
+        #localVideo, #remoteVideo {
+            width: 100%;
+            max-height: 40vh;
+            background: #2d3748;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .video-placeholder {
+            width: 100%;
+            max-height: 40vh;
+            background: #2d3748;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 1.2rem;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .call-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .call-buttons .btn {
+            padding: 10px 20px;
+        }
+
+        .call-buttons .btn-danger {
+            background-color: #ef4444;
+            color: white;
+        }
+
+        .call-buttons .btn-danger:hover {
+            background-color: #dc2626;
+        }
+        
+        .signaling-section {
+            display: none; /* Initially hidden */
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .signaling-section.active {
+            display: flex;
+        }
+        
+        .signaling-section textarea {
+            width: 100%;
+            height: 100px;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid var(--gray);
+            resize: vertical;
+        }
+        
+        .signaling-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .signaling-buttons .btn {
+            padding: 8px 16px;
+            font-size: 0.9rem;
+        }
+
+        /* Responsive Design */
+        @media (min-width: 768px) {
+            .video-container {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            #localVideo {
+                order: 2; /* Puts local video on the right */
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .video-container {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <nav>
+                <div class="logo">
+                    <i class="fas fa-hotel"></i>
+                    <span>VeriStay</span>
+                </div>
+                <a href="veristay.html" class="btn">Back to Home</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="modal-content">
+            <div class="section-title">
+                <h2>Live Video Verification</h2>
+                <p>Share your camera to connect with the hotel and get a live tour of your room.</p>
+            </div>
+            <div class="video-container">
+                <video id="remoteVideo" autoplay playsinline></video>
+                <video id="localVideo" muted autoplay playsinline></video>
+            </div>
+            <div class="controls">
+                <div class="call-buttons" id="callControls">
+                    <button class="btn" id="startCallBtn">Start Call</button>
+                    <button class="btn btn-danger" id="endCallBtn" style="display: none;">End Call</button>
+                </div>
+                <div id="signalingArea" class="signaling-section">
+                    <p>Please copy the offer from the first user and paste it below. Then click "Paste Offer".</p>
+                    <textarea id="signalTextarea" placeholder="Paste signaling data here..."></textarea>
+                    <div class="signaling-buttons">
+                        <button class="btn" id="copyOfferBtn">Copy My Offer</button>
+                        <button class="btn" id="pasteOfferBtn">Paste Offer</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const startCallBtn = document.getElementById('startCallBtn');
+            const endCallBtn = document.getElementById('endCallBtn');
+            const copyOfferBtn = document.getElementById('copyOfferBtn');
+            const pasteOfferBtn = document.getElementById('pasteOfferBtn');
+            const signalingArea = document.getElementById('signalingArea');
+            const signalTextarea = document.getElementById('signalTextarea');
+            const localVideo = document.getElementById('localVideo');
+            const remoteVideo = document.getElementById('remoteVideo');
+
+            let peer;
+            let stream;
+
+            // Start the call - get media and create Peer
+            startCallBtn.addEventListener('click', async () => {
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                    localVideo.srcObject = stream;
+                    
+                    peer = new SimplePeer({
+                        initiator: true, // This is the 'caller'
+                        trickle: false,
+                        stream: stream,
+                    });
+
+                    setupPeerEvents(peer);
+                    startCallBtn.style.display = 'none';
+                    endCallBtn.style.display = 'block';
+                    signalingArea.classList.add('active');
+                } catch (err) {
+                    console.error('Failed to get local stream', err);
+                    showUserMessage('Error: Could not access your camera or microphone. Please ensure permissions are granted.', 'error');
+                }
+            });
+
+            // End the call
+            endCallBtn.addEventListener('click', () => {
+                peer.destroy();
+                if (stream) {
+                    stream.getTracks().forEach(track => track.stop());
+                }
+                showUserMessage('Call ended.', 'success');
+                localVideo.srcObject = null;
+                remoteVideo.srcObject = null;
+                startCallBtn.style.display = 'block';
+                endCallBtn.style.display = 'none';
+                signalingArea.classList.remove('active');
+            });
+
+            // Copy the generated offer to clipboard
+            copyOfferBtn.addEventListener('click', () => {
+                if (peer && peer.localDescription) {
+                    signalTextarea.value = JSON.stringify(peer.localDescription);
+                    signalTextarea.select();
+                    document.execCommand('copy');
+                    showUserMessage('Offer copied to clipboard. Share it with the other user to connect.', 'success');
+                } else {
+                    showUserMessage('Please start the call first to generate an offer.', 'error');
+                }
+            });
+
+            // Paste and signal the other user's offer/answer
+            pasteOfferBtn.addEventListener('click', () => {
+                try {
+                    const signalData = JSON.parse(signalTextarea.value);
+                    if (peer) {
+                        peer.signal(signalData);
+                    } else {
+                        // This is the 'callee'
+                        peer = new SimplePeer({
+                            initiator: false,
+                            trickle: false,
+                        });
+                        setupPeerEvents(peer);
+                        
+                        // We must first get the stream, then signal
+                        navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+                            .then(localStream => {
+                                localVideo.srcObject = localStream;
+                                peer.addStream(localStream);
+                                peer.signal(signalData);
+                                startCallBtn.style.display = 'none';
+                                endCallBtn.style.display = 'block';
+                            })
+                            .catch(err => {
+                                console.error('Failed to get local stream for callee', err);
+                                showUserMessage('Error: Could not access your camera or microphone.', 'error');
+                            });
+                    }
+                    showUserMessage('Signaling data processed. Connecting...', 'success');
+                    signalTextarea.value = '';
+                } catch (err) {
+                    showUserMessage('Invalid signaling data. Please paste the correct JSON.', 'error');
+                }
+            });
+
+            // Helper function to set up peer event listeners
+            function setupPeerEvents(p) {
+                p.on('signal', data => {
+                    console.log('SIGNAL', JSON.stringify(data));
+                    if (!p.initiator) {
+                         // Callee needs to display its answer to be copied by the user
+                         signalTextarea.value = JSON.stringify(data);
+                         showUserMessage('Your answer is ready. Copy it and send it back.', 'success');
+                    }
+                });
+
+                p.on('stream', stream => {
+                    remoteVideo.srcObject = stream;
+                    showUserMessage('Connection established. Video call is live!', 'success');
+                });
+
+                p.on('error', err => {
+                    console.error('Peer error', err);
+                    showUserMessage('An error occurred during the call.', 'error');
+                });
+            }
+
+            // Simple message box (replaces alert)
+            function showUserMessage(message, type = 'info') {
+                const messageContainer = document.querySelector('.main-content');
+                const messageBox = document.createElement('div');
+                messageBox.textContent = message;
+                messageBox.style.cssText = `
+                    position: fixed;
+                    bottom: 20px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    padding: 10px 20px;
+                    border-radius: 8px;
+                    color: white;
+                    background-color: ${type === 'success' ? '#10b981' : (type === 'error' ? '#f97316' : '#1d4ed8')};
+                    font-size: 0.9rem;
+                    z-index: 2001;
+                    animation: fadeout 5s forwards;
+                    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+                    min-width: 250px;
+                    text-align: center;
+                `;
+                messageContainer.appendChild(messageBox);
+                setTimeout(() => messageBox.remove(), 5000);
+            }
+        });
+    </script>
+</body>
+</html>
